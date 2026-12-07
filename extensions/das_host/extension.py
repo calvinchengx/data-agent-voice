@@ -157,14 +157,17 @@ class DasHostExtension(AsyncExtension):
             # this IS the decision (docs/00-plan.md §10-1).
             if not self.config.trust_turn_detection:
                 await self._take_turn(event.text, event.metadata)
-        elif self.config.speculative_dispatch and not self.speculated:
+        elif (
+            self.config.speculative_dispatch
+            and not self.speculated
+            and is_confident_partial(event.text)
+        ):
             # Switch #6: start on a partial that is already a whole question,
             # to save the three or four hundred milliseconds spent waiting for
             # a final transcript. Off by default -- it spends tokens on a guess
             # and a wrong guess costs a cancelled ask.
-            if is_confident_partial(event.text):
-                self.speculated = True
-                await self._take_turn(event.text, event.metadata)
+            self.speculated = True
+            await self._take_turn(event.text, event.metadata)
         await self._transcript("user", event.text, event.final, int(self.session_id))
 
     async def _take_turn(self, text: str, metadata: dict | None = None) -> None:
